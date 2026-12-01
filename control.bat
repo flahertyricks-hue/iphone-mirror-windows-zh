@@ -1,18 +1,17 @@
 @echo off
-rem USB control helper. Usage:
-rem   control.bat doctor            check everything USB control needs
-rem   control.bat reveal-dev-mode   show the Developer Mode switch on the iPhone
-rem   control.bat get-wda           download WebDriverAgent as an .ipa for Sideloadly
-rem   control.bat start             start WebDriverAgent and keep it running (Ctrl+C stops)
+chcp 65001 >nul
+rem 旧版 USB 键鼠控制辅助脚本（当前纯投屏版不使用）。
 setlocal
-set "PY=%LOCALAPPDATA%\iPhoneMirror\venv\Scripts\python.exe"
+set "PY=%~dp0.venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=%LOCALAPPDATA%\iPhoneMirror\venv\Scripts\python.exe"
 if not exist "%PY%" (
-  echo iPhone Mirror is not installed yet. Run install.bat first.
+  echo 还没有安装 iPhone 投屏，请先运行 install.bat。
   exit /b 1
 )
 pushd "%~dp0"
 if "%~1"=="" (
-  "%PY%" -m iphone_mirror.control --help
+  echo 当前版本只做投屏，键鼠控制没有启用。
+  echo 如需调试旧版 USB 控制，请先安装 requirements-control.txt，再运行：control.bat doctor
 ) else (
   "%PY%" -m iphone_mirror.control %*
 )

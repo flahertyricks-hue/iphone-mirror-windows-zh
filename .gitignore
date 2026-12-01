@@ -10,8 +10,12 @@ venv/
 build/
 dist/
 
-# Logs
+# Logs and local settings
 *.log
+settings*.json
+*.png
+!docs/*.png
+!iphone_mirror/icon.ico
 
 # Sideloaded WebDriverAgent builds
 *.ipa

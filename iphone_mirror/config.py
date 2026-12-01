@@ -43,7 +43,7 @@ class Settings:
                 log.warning("settings.json unreadable (%s), using defaults", e)
         changed = False
         if not self.data.get("name"):
-            self.data["name"] = socket.gethostname() or "Windows PC"
+            self.data["name"] = socket.gethostname() or "Windows 电脑"
             changed = True
         if not self.data.get("mac"):
             mac = bytearray(secrets.token_bytes(6))

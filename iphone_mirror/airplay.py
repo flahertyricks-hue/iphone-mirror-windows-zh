@@ -444,7 +444,7 @@ class Receiver:
             self.loop.run_forever()
         except Exception:
             log.exception("receiver crashed")
-            self.emit("error", message="The AirPlay server crashed. See the log for details.")
+            self.emit("error", message="AirPlay 服务崩溃，请查看日志了解详情。")
 
     async def _main(self):
         handler = lambda r, w: Connection(self, r, w).serve()  # noqa: E731
@@ -462,7 +462,7 @@ class Receiver:
             await self.loop.run_in_executor(None, self.advertiser.start)
         except Exception:
             log.exception("mDNS advertisement failed")
-            self.emit("error", message="Could not announce this PC on the network (mDNS).")
+            self.emit("error", message="无法在网络上广播这台电脑（mDNS）。")
             return
         self.emit("listening", name=self.settings["name"], addresses=self.advertiser.addresses, port=self.port)
 

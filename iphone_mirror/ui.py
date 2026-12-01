@@ -129,7 +129,7 @@ class PhoneWindow(QWidget):
         self.settings = settings
         self.rx = receiver_ref  # set later by main
         self.ctrl = controller  # control.Controller (optional)
-        self.setWindowTitle("iPhone Mirror")
+        self.setWindowTitle("iPhone 投屏")
         self.setWindowIcon(app_icon())
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
@@ -324,7 +324,7 @@ class PhoneWindow(QWidget):
             self._wheel_acc = 0.0
         if new_error:
             self._error_serial = serial
-            self._show_control_error(self.control_message or "iPhone control failed.")
+            self._show_control_error(self.control_message or "iPhone 控制失败。")
         if changed or new_error:
             self._hint_text = ""  # the new control status replaces any older hint
             self._flash_bar()
@@ -337,7 +337,10 @@ class PhoneWindow(QWidget):
                 self._error_box.close()
             except RuntimeError:  # already deleted
                 pass
-        box = QMessageBox(QMessageBox.Warning, "iPhone control", message, QMessageBox.Ok, self)
+        box = QMessageBox(QMessageBox.Warning, "iPhone 控制", message, QMessageBox.Ok, self)
+        ok = box.button(QMessageBox.Ok)
+        if ok is not None:
+            ok.setText("确定")
         box.setWindowModality(Qt.NonModal)
         box.setAttribute(Qt.WA_DeleteOnClose)
         box.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -371,7 +374,7 @@ class PhoneWindow(QWidget):
             if self.state == "paused":
                 p.setBrush(QColor(0, 0, 0, 150))
                 p.drawRoundedRect(rect, r, r)
-                self._center_text(p, rect, "iPhone is locked", "Unlock your iPhone to continue")
+                self._center_text(p, rect, "iPhone 已锁定", "解锁 iPhone 后继续")
         else:
             self._paint_placeholder(p, rect, r)
 
@@ -410,20 +413,20 @@ class PhoneWindow(QWidget):
         self._paint_airplay_glyph(p, rect)
         name = self.info.get("name") or self.settings["name"]
         if self.state == "starting":
-            title, sub = "Starting...", "Preparing the AirPlay receiver"
+            title, sub = "正在启动…", "正在准备 AirPlay 接收器"
         elif self.state == "connecting":
-            title, sub = "Connecting...", f"{self.client or 'iPhone'} is starting Screen Mirroring"
+            title, sub = "正在连接…", f"{self.client or 'iPhone'} 正在启动屏幕镜像"
         elif self.state == "decrypt_error":
-            title = "Could not decrypt the video"
+            title = "无法解密视频"
             sub = (
-                "Stop Screen Mirroring and connect again. If it keeps happening, "
-                "send the log (right-click > Open Log)."
+                "请停止屏幕镜像后重新连接。若反复出现，"
+                "请右键选择“打开日志”并查看日志。"
             )
         elif self.state == "error":
-            title, sub = "Error", self.info.get("message", "")
+            title, sub = "出错", self.info.get("message", "")
         else:
-            title = "Waiting for iPhone"
-            sub = f'On your iPhone open Control Center > Screen Mirroring and choose "{name}"'
+            title = "等待 iPhone 连接"
+            sub = f'在 iPhone 控制中心打开“屏幕镜像”，选择“{name}”'
         self._center_text(p, rect, title, sub)
 
         addrs = self.info.get("addresses") or []
@@ -434,7 +437,7 @@ class PhoneWindow(QWidget):
             p.drawText(
                 QRectF(rect.x(), rect.bottom() - rect.width() * 0.16, rect.width(), 20),
                 Qt.AlignHCenter,
-                "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi",
+                "电脑: " + ", ".join(addrs) + "  -  iPhone 与电脑需在同一 Wi-Fi",
             )
 
     def _paint_airplay_glyph(self, p, rect):
@@ -517,7 +520,7 @@ class PhoneWindow(QWidget):
 
     def _buttons(self):
         b = self._bar_rect()
-        names = ("control", "home", "pin", "min", "close")
+        names = ("control", "home", "pin", "min", "close") if self.ctrl is not None else ("pin", "min", "close")
         s = min(b.height(), max(18.0, (b.width() - 40) / len(names)))
         y = b.center().y() - s / 2
         right = b.right() - max(0.0, (b.height() - s) / 2)
@@ -534,18 +537,18 @@ class PhoneWindow(QWidget):
         if self.ctrl is None or st == OFF:
             return ""
         if st == STARTING:
-            return self.control_message.splitlines()[0] if self.control_message else "Starting control..."
+            return self.control_message.splitlines()[0] if self.control_message else "正在启动控制…"
         if st == READY:
-            return "Control on"
+            return "控制已开启"
         first = self.control_message.splitlines()[0] if self.control_message else ""
-        return f"Control error: {first}" if first else "Control error"
+        return f"控制出错：{first}" if first else "控制出错"
 
     def _bar_labels(self) -> list:
         """Top bar label, most detailed first; the painter uses the first one that fits."""
         if self._hint_text and time.monotonic() < self._hint_until:
             return [self._hint_text]
         name = self.client or "iPhone"
-        fps = f"{self.fps:.0f} fps" if self.state == "mirroring" and self.fps else ""
+        fps = f"{self.fps:.0f} 帧/秒" if self.state == "mirroring" and self.fps else ""
         status = self._control_status()
         sep = "  ·  "
         labels = [sep.join(x for x in (name, fps, status) if x)]
@@ -579,7 +582,8 @@ class PhoneWindow(QWidget):
 
         font = QFont("Segoe UI Semibold", 9)
         p.setFont(font)
-        text_rect = QRectF(b.x() + 14, b.y(), max(0.0, btn["control"].left() - b.x() - 18), b.height())
+        first = btn.get("control") or btn["pin"]
+        text_rect = QRectF(b.x() + 14, b.y(), max(0.0, first.left() - b.x() - 18), b.height())
         fm = QFontMetrics(font)
         labels = self._bar_labels()
         label = next((t for t in labels if fm.horizontalAdvance(t) <= text_rect.width()), None)
@@ -595,15 +599,17 @@ class PhoneWindow(QWidget):
             p.setBrush(QColor(255, 255, 255, 34))
             p.drawEllipse(btn[self._hover_btn].center(), s * 0.42, s * 0.42)
 
-        self._paint_hand(p, btn["control"].center() + QPointF(0.8 * k, 0.4 * k), k * 0.95, self._control_color())
+        if "control" in btn:
+            self._paint_hand(p, btn["control"].center() + QPointF(0.8 * k, 0.4 * k), k * 0.95, self._control_color())
 
         white = QColor(255, 255, 255, 220)
         d = 4.5 * k
-        c = btn["home"].center()
-        home_on = self.control_state == READY
-        p.setPen(QPen(white if home_on else QColor(255, 255, 255, 110), 1.6))
-        p.setBrush(Qt.NoBrush)
-        p.drawEllipse(c, 5.6 * k, 5.6 * k)
+        if "home" in btn:
+            c = btn["home"].center()
+            home_on = self.control_state == READY
+            p.setPen(QPen(white if home_on else QColor(255, 255, 255, 110), 1.6))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(c, 5.6 * k, 5.6 * k)
 
         pen = QPen(white, 1.6, Qt.SolidLine, Qt.RoundCap)
         p.setPen(pen)
@@ -688,7 +694,7 @@ class PhoneWindow(QWidget):
 
     def _toggle_control(self):
         if self.ctrl is None:
-            self._hint("iPhone control is not available")
+            self._hint("此版本仅支持投屏，不启用键鼠控制")
         elif self.ctrl.active:  # the controller's own state: the shown one may lag behind
             self.ctrl.stop()
         else:
@@ -698,11 +704,11 @@ class PhoneWindow(QWidget):
         """Send a command (home, app_switcher, button) to the iPhone, or explain why not."""
         if not self._control_ready():
             if self.ctrl is None:
-                self._hint("iPhone control is not available")
+                self._hint("此版本仅支持投屏，不启用键鼠控制")
             elif self.control_state == STARTING:
-                self._hint("iPhone control is still starting...")
+                self._hint("iPhone 控制正在启动…")
             else:
-                self._hint("Turn on iPhone control first (Ctrl+U)")
+                self._hint("请先开启 iPhone 控制（Ctrl+U）")
             return
         self._flush_tap()
         getattr(self.ctrl, method)(*args)
@@ -834,11 +840,11 @@ class PhoneWindow(QWidget):
     def _button_tip(self, name):
         if name == "control":
             return {
-                READY: "iPhone control is on - click to turn it off (Ctrl+U)",
-                STARTING: "iPhone control is starting - click to cancel (Ctrl+U)",
-                ERROR: "iPhone control failed - click to try again (Ctrl+U)",
-            }.get(self.control_state, "Control iPhone over USB (Ctrl+U)")
-        return {"home": "Home (Ctrl+H)", "pin": "Always on top", "min": "Minimize", "close": "Close"}[name]
+                READY: "iPhone 控制已开启 - 点击关闭（Ctrl+U）",
+                STARTING: "iPhone 控制正在启动 - 点击取消（Ctrl+U）",
+                ERROR: "iPhone 控制失败 - 点击重试（Ctrl+U）",
+            }.get(self.control_state, "通过 USB 控制 iPhone（Ctrl+U）")
+        return {"home": "主屏幕（Ctrl+H）", "pin": "窗口置顶", "min": "最小化", "close": "关闭"}[name]
 
     def mousePressEvent(self, e):
         if e.button() != Qt.LeftButton:
@@ -958,38 +964,39 @@ class PhoneWindow(QWidget):
     def contextMenuEvent(self, e):
         self._cancel_gesture()
         m = QMenu(self)
-        ready = self._control_ready()
-        ctl = QAction(
-            "Control iPhone (USB)\tCtrl+U", m, checkable=True, checked=self.control_state in (STARTING, READY)
-        )
-        ctl.setEnabled(self.ctrl is not None)
-        ctl.triggered.connect(self._toggle_control)
-        m.addAction(ctl)
-        for label, method, args in (
-            ("Home\tCtrl+H", "home", ()),
-            ("App Switcher\tCtrl+J", "app_switcher", ()),
-            ("Volume Up\tCtrl+Up", "button", ("volumeUp",)),
-            ("Volume Down\tCtrl+Down", "button", ("volumeDown",)),
-        ):
-            a = m.addAction(label, lambda method=method, args=args: self._phone(method, *args))
-            a.setEnabled(ready)
-        m.addSeparator()
-        top = QAction("Always on Top", m, checkable=True, checked=self.settings.get("always_on_top", True))
+        if self.ctrl is not None:
+            ready = self._control_ready()
+            ctl = QAction(
+                "控制 iPhone（USB）\tCtrl+U", m, checkable=True, checked=self.control_state in (STARTING, READY)
+            )
+            ctl.setEnabled(True)
+            ctl.triggered.connect(self._toggle_control)
+            m.addAction(ctl)
+            for label, method, args in (
+                ("主屏幕\tCtrl+H", "home", ()),
+                ("应用切换器\tCtrl+J", "app_switcher", ()),
+                ("音量加\tCtrl+Up", "button", ("volumeUp",)),
+                ("音量减\tCtrl+Down", "button", ("volumeDown",)),
+            ):
+                a = m.addAction(label, lambda method=method, args=args: self._phone(method, *args))
+                a.setEnabled(ready)
+            m.addSeparator()
+        top = QAction("窗口置顶", m, checkable=True, checked=self.settings.get("always_on_top", True))
         top.triggered.connect(lambda: self._button("pin"))
         m.addAction(top)
-        snd = QAction("Sound\tCtrl+M", m, checkable=True, checked=not (self.rx and self.rx.muted))
+        snd = QAction("声音\tCtrl+M", m, checkable=True, checked=not (self.rx and self.rx.muted))
         snd.triggered.connect(self._toggle_mute)
         m.addAction(snd)
-        size = m.addMenu("Size")
+        size = m.addMenu("窗口大小")
         screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
-        for label, k in (("Small", 0.5), ("Medium", 0.72), ("Large", 0.92)):
+        for label, k in (("小", 0.5), ("中", 0.72), ("大", 0.92)):
             size.addAction(label, lambda k=k: self.set_phone_height(screen.height() * k))
         m.addSeparator()
-        m.addAction("Save Screenshot", self.screenshot)
-        m.addAction("Rename PC...", self._rename)
-        m.addAction("Open Log", self._open_log)
+        m.addAction("保存截图", self.screenshot)
+        m.addAction("重命名电脑…", self._rename)
+        m.addAction("打开日志", self._open_log)
         m.addSeparator()
-        m.addAction("Quit", QApplication.quit)
+        m.addAction("退出", QApplication.quit)
         m.exec(e.globalPos())
 
     def _button(self, name):
@@ -1012,13 +1019,18 @@ class PhoneWindow(QWidget):
         self.update()
 
     def _rename(self):
-        from PySide6.QtWidgets import QInputDialog
+        from PySide6.QtWidgets import QDialog, QInputDialog
 
-        name, ok = QInputDialog.getText(
-            self, "PC Name", "Name of this PC in Screen Mirroring on the iPhone:", text=self.settings["name"]
-        )
-        name = name.strip()
-        if ok and name and self.rx:
+        dlg = QInputDialog(self)
+        dlg.setWindowTitle("电脑名称")
+        dlg.setLabelText("iPhone 屏幕镜像中显示的电脑名称：")
+        dlg.setTextValue(self.settings["name"])
+        dlg.setOkButtonText("确定")
+        dlg.setCancelButtonText("取消")
+        if dlg.exec() != QDialog.Accepted:
+            return
+        name = dlg.textValue().strip()
+        if name and self.rx:
             self.rx.rename(name)
             self.info = dict(self.info, name=name)
             self.update()
@@ -1026,7 +1038,7 @@ class PhoneWindow(QWidget):
     def _toggle_mute(self):
         if self.rx:
             self.rx.set_muted(not self.rx.muted)
-            self._hint("Sound off" if self.rx.muted else "Sound on")
+            self._hint("声音已关闭" if self.rx.muted else "声音已开启")
 
     def _open_log(self):
         from .config import LOG_FILE
@@ -1037,19 +1049,19 @@ class PhoneWindow(QWidget):
     def screenshot(self):
         frame = getattr(self.rx.decoder, "last_frame", None) if self.rx else None
         if frame is None:
-            self._hint("Nothing to save yet")
+            self._hint("还没有可保存的画面")
             return
         try:
             arr = frame.to_ndarray(format="bgra")
             img = QImage(arr.data, arr.shape[1], arr.shape[0], arr.strides[0], QImage.Format_RGB32).copy()
-            folder = Path.home() / "Pictures" / "iPhone Mirror"
+            folder = Path.home() / "Pictures" / "iPhone 投屏"
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / time.strftime("iPhone %Y-%m-%d %H-%M-%S.png")
             img.save(str(path))
             if self._tray:
-                self._tray.showMessage("Screenshot saved", str(path), app_icon(), 3000)
+                self._tray.showMessage("截图已保存", str(path), app_icon(), 3000)
             else:
-                self._hint("Screenshot saved")
+                self._hint("截图已保存")
         except Exception:
             log.exception("screenshot failed")
 
@@ -1069,10 +1081,10 @@ class PhoneWindow(QWidget):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(app_icon(), self)
-        tray.setToolTip("iPhone Mirror")
+        tray.setToolTip("iPhone 投屏")
         menu = QMenu()
-        menu.addAction("Show Window", self._show_front)
-        menu.addAction("Quit", QApplication.quit)
+        menu.addAction("显示窗口", self._show_front)
+        menu.addAction("退出", QApplication.quit)
         tray.setContextMenu(menu)
         tray.activated.connect(lambda reason: self._show_front() if reason == QSystemTrayIcon.Trigger else None)
         tray.show()

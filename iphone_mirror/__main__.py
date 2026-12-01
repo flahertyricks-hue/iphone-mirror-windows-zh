@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 from . import net
 from .airplay import Receiver
 from .config import APP_DIR, LOG_FILE, SETTINGS_FILE, Settings
-from .control import OFF, Controller
+from .control import OFF
 from .ui import Bridge, PhoneWindow
 
 INSTANCE_KEY = "iPhoneMirror-single-instance"
@@ -37,17 +37,16 @@ def setup_logging():
 
 
 def parse_args():
-    p = argparse.ArgumentParser(prog="iphone_mirror")
+    p = argparse.ArgumentParser(prog="iphone_mirror", description="iPhone 投屏（Windows）")
     p.add_argument(
         "--local",
         action="store_true",
-        help=f"self-test: listen on 127.0.0.1:{LOCAL_PORT} only, no mDNS, no single-instance check, "
-        f"separate settings file",
+        help=f"本地自测：只监听 127.0.0.1:{LOCAL_PORT}，不广播 mDNS，使用单独的设置文件",
     )
-    p.add_argument("--port", type=int, help=f"RTSP port (default {net.PORT}, or {LOCAL_PORT} with --local)")
-    p.add_argument("--control", action="store_true", help="start iPhone control (USB / WebDriverAgent) at launch")
-    p.add_argument("--grab", metavar="DIR", help="self-test: save a PNG of the window every 2 s")
-    p.add_argument("--quit-after", type=float, default=0, help="self-test: exit after N seconds")
+    p.add_argument("--port", type=int, help=f"RTSP 端口（默认 {net.PORT}；使用 --local 时为 {LOCAL_PORT}）")
+    p.add_argument("--control", action="store_true", help="启动时开启键鼠控制（当前纯投屏版不会启用）")
+    p.add_argument("--grab", metavar="DIR", help="自测：每 2 秒把窗口截图保存到指定目录")
+    p.add_argument("--quit-after", type=float, default=0, help="自测：N 秒后退出")
     return p.parse_args()
 
 
@@ -61,7 +60,7 @@ def main():
         net.PORT = args.port
     setup_logging()
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("iPhone Mirror")
+    app.setApplicationName("iPhone 投屏")
 
     instance = None
     if not args.local:
@@ -81,8 +80,8 @@ def main():
         "starting, name=%r, port=%d, local=%s, pid=%d", settings["name"], net.PORT, args.local, os.getpid()
     )
     bridge = Bridge()
-    # Controller.on_state runs on the control thread: hand it to the GUI thread via a queued signal
-    ctrl = Controller(on_state=lambda state, message: bridge.control.emit(state, message))
+    # Mirror-only build: keyboard/mouse control is intentionally not initialized.
+    ctrl = None
     win = PhoneWindow(settings, None, ctrl)
     rx = Receiver(
         settings,
@@ -100,7 +99,7 @@ def main():
     win.show()
     win._update_target()
     rx.start()
-    if args.control:
+    if args.control and ctrl is not None:
         ctrl.start()
     if args.grab:
         grab_dir = Path(args.grab)
@@ -121,7 +120,7 @@ def main():
         bridge.control.disconnect(win.on_control)  # the window is going away
     except (RuntimeError, TypeError):
         pass
-    if ctrl.state != OFF:
+    if ctrl is not None and ctrl.state != OFF:
         ctrl.stop()
     rx.stop()
     logging.info("exit")
